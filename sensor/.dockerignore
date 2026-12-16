@@ -1,0 +1,6 @@
+.git
+*.md
+host_key*
+*.jsonl
+*.exe
+sensor
