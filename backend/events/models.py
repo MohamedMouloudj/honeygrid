@@ -80,6 +80,12 @@ class Event(models.Model):
         indexes = [
             models.Index(fields=["sensor_id", "-time"], name="event_sensor_time_idx")
         ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(src_port__isnull=True) | Q(src_port__lte=65535),
+                name="event_src_port_valid",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.src_ip} {self.username!r} @ {self.time:%Y-%m-%d %H:%M}"
