@@ -1,6 +1,3 @@
-.venv/
-venv/
-env/
 .env
 *.tfstate
 .tfvars
