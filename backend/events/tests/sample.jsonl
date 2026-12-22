@@ -1,0 +1,5 @@
+{"time":"2026-12-01T10:00:00.123456789Z","sensor_id":"sensor-1","src_ip":"203.0.113.5","src_port":51000,"username":"root","method":"password","password":"123456","client_version":"SSH-2.0-libssh"}
+{"time":"2026-12-01T10:00:02Z","sensor_id":"sensor-1","src_ip":"203.0.113.5","src_port":51002,"username":"admin","method":"password","password":"admin","client_version":"SSH-2.0-libssh"}
+{"time":"2026-12-01T11:30:00+00:00","sensor_id":"sensor-2","src_ip":"2001:db8::1","src_port":40000,"username":"ubuntu","method":"publickey","key_type":"ssh-ed25519","key_fingerprint":"SHA256:abc","client_version":"SSH-2.0-OpenSSH_9.6"}
+this line is not json
+{"time":"2026-12-01T10:00:00.123456789Z","sensor_id":"sensor-1","src_ip":"203.0.113.5","src_port":51000,"username":"root","method":"password","password":"123456","client_version":"SSH-2.0-libssh"}
