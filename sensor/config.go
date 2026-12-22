@@ -8,17 +8,22 @@ import (
 
 // Settings come from environment variables
 type Config struct {
-	ListenAddr       string        // where to listen, e.g. ":2222"
-	SensorID         string        // name stamped on every event
-	HostKeyPath      string        // SSH host key file, created if missing
-	LogPath          string        // events file, or "-" for stdout
-	ServerVersion    string        // the fake SSH banner shown to scanners
-	MaxConns         int           // simultaneous connections we will serve
-	HandshakeTimeout time.Duration // how long a client may take to give up
+	ListenAddr         string        // where to listen, e.g. ":2222"
+	SensorID           string        // name stamped on every event
+	HostKeyPath        string        // SSH host key file, created if missing
+	LogPath            string        // events file, or "-" for stdout
+	ServerVersion      string        // the fake SSH banner shown to scanners
+	MaxConns           int           // simultaneous connections we will serve
+	HandshakeTimeout   time.Duration // how long a client may take to give up
+	AMQPURL            string
+	AMQPExchange       string
+	AMQPRoutingKey     string
+	AMQPConfirmTimeout time.Duration
 }
 
 func LoadConfig() Config {
 	hostname, _ := os.Hostname()
+	sensorID := env("SENSOR_ID", hostname)
 	return Config{
 		ListenAddr:  env("SENSOR_LISTEN", ":2222"),
 		SensorID:    env("SENSOR_ID", hostname),
@@ -28,6 +33,11 @@ func LoadConfig() Config {
 		ServerVersion:    env("SENSOR_BANNER", "SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.5"),
 		MaxConns:         envInt("SENSOR_MAX_CONNS", 256),
 		HandshakeTimeout: envDuration("SENSOR_HANDSHAKE_TIMEOUT", 30*time.Second),
+
+		AMQPURL:            env("AMQP_URL", ""),
+		AMQPExchange:       env("AMQP_EXCHANGE", "events"),
+		AMQPRoutingKey:     env("AMQP_ROUTING_KEY", "sensor."+sensorID),
+		AMQPConfirmTimeout: envDuration("AMQP_CONFIRM_TIMEOUT", 5*time.Second),
 	}
 }
 

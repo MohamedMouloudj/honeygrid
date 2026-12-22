@@ -40,7 +40,32 @@ func run() error {
 		out = f
 	}
 
-	srv := NewServer(cfg, signer, NewJSONLSink(out), log)
+	// Local JSONL is always enabled as a fallback.
+	sinks := MultiSink{
+		NewJSONLSink(out),
+	}
+
+	// RabbitMQ publishing is enabled when AMQP_URL is configured.
+	if cfg.AMQPURL != "" {
+		rabbit := NewRabbitMQSink(
+			cfg.AMQPURL,
+			cfg.AMQPExchange,
+			cfg.AMQPRoutingKey,
+			cfg.AMQPConfirmTimeout,
+			log,
+		)
+		defer rabbit.Close()
+
+		sinks = append(sinks, rabbit)
+		log.Info("RabbitMQ publishing enabled",
+			"exchange", cfg.AMQPExchange,
+			"routing_key", cfg.AMQPRoutingKey,
+		)
+	} else {
+		log.Info("RabbitMQ publishing disabled; using local JSONL only")
+	}
+
+	srv := NewServer(cfg, signer, sinks, log)
 
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
