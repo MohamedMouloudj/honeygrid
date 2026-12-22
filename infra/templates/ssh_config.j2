@@ -1,0 +1,12 @@
+Host honeygrid-backend
+    HostName {{ backend_ssh_host }}
+    Port {{ backend_ssh_port }}
+    User {{ backend_ssh_user }}
+    IdentityFile /etc/honeygrid/tunnel_ed25519
+    IdentitiesOnly yes
+    BatchMode yes
+    ExitOnForwardFailure yes
+    ServerAliveInterval {{ tunnel_keepalive_interval }}
+    ServerAliveCountMax {{ tunnel_keepalive_count }}
+    StrictHostKeyChecking accept-new
+    UserKnownHostsFile /etc/honeygrid/known_hosts

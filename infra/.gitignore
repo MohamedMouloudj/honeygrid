@@ -1,0 +1,4 @@
+inventory.ini
+group_vars/vault.yml
+group_vars/all/vault.yml
+.venv/

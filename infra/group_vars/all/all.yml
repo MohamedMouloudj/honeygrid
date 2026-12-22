@@ -1,0 +1,34 @@
+---
+# Backend SSH endpoint. Keep this in sync with the backend's actual SSH config.
+backend_inventory_name: backend
+backend_ssh_host: 45.76.47.203
+backend_ssh_port: 2222
+backend_ssh_user: sensor-tunnel
+
+# RabbitMQ is bound to 127.0.0.1:5672 on the backend.
+backend_rabbitmq_loopback_port: 5672
+sensor_tunnel_local_port: 5673
+sensor_tunnel_user: sensor-tunnel
+
+# Repository and sensor deployment.
+honeygrid_repo: "https://github.com/MohamedMouloudj/honeygrid.git"
+honeygrid_checkout_path: /opt/honeygrid
+sensor_container_name: sensor
+sensor_image_name: honeygrid-sensor
+sensor_host_port: 22
+sensor_container_port: 2222
+sensor_amqp_exchange: events
+sensor_amqp_confirm_timeout: 5s
+
+# Restrict host administration SSH (2222) to your own public IP/CIDR.
+# Replace this before running the playbook. Do not use 0.0.0.0/0.
+admin_source_cidr: REPLACE_WITH_YOUR_ADMIN_PUBLIC_IP/32
+
+# SSH tunnel health and restart behavior.
+tunnel_keepalive_interval: 30
+tunnel_keepalive_count: 3
+
+# UFW rules are added but UFW is NOT enabled or reset by this playbook.
+manage_ufw_rules: true
+
+# Secrets are loaded from group_vars/vault.yml (create it from vault.example.yml).

@@ -1,0 +1,15 @@
+[Unit]
+Description=HoneyGrid RabbitMQ SSH tunnel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh -F /etc/honeygrid/ssh_config -N -L {{ docker_bridge_gateway }}:{{ sensor_tunnel_local_port }}:127.0.0.1:{{ backend_rabbitmq_loopback_port }} honeygrid-backend
+Restart=always
+RestartSec=5
+User=root
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

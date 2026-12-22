@@ -1,0 +1,11 @@
+---
+# Copy to vault.yml, replace values, then encrypt it with:
+# ansible-vault encrypt group_vars/vault.yml
+
+rabbitmq_sensor_users:
+  sensor-1:
+    username: sensor1
+    password: REPLACE_WITH_SENSOR1_PASSWORD
+  sensor-2:
+    username: sensor2
+    password: REPLACE_WITH_SENSOR2_PASSWORD

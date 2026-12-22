@@ -1,0 +1,9 @@
+[backend]
+backend ansible_host=45.76.47.203 ansible_user=root ansible_port=2222
+
+[sensors]
+sensor-1 ansible_host=66.42.58.248 ansible_user=root ansible_port=2222 sensor_id=sensor-1 sensor_data_volume=sensor-data
+sensor-2 ansible_host=64.176.67.159 ansible_user=root ansible_port=2222 sensor_id=sensor-2 sensor_data_volume=sensor-data
+
+[all:vars]
+ansible_python_interpreter=/usr/bin/python3

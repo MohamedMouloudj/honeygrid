@@ -1,0 +1,229 @@
+---
+- name: Prepare backend for sensor tunnel public keys
+  hosts: backend
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Ensure UFW is installed on the backend
+      ansible.builtin.apt:
+        name: ufw
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Ensure the dedicated tunnel account exists
+      ansible.builtin.user:
+        name: "{{ sensor_tunnel_user }}"
+        state: present
+        create_home: true
+        shell: /bin/bash
+
+    - name: Allow sensor hosts to reach backend SSH tunnel endpoint through UFW
+      community.general.ufw:
+        rule: allow
+        direction: in
+        from_ip: "{{ hostvars[item].sensor_public_ip  }}/32"
+        to_port: "{{ backend_ssh_port }}"
+        proto: tcp
+        comment: "HoneyGrid sensor SSH tunnel"
+      loop: "{{ groups['sensors'] }}"
+      when: manage_ufw_rules | bool
+
+- name: Configure and deploy HoneyGrid sensors
+  hosts: sensors
+  gather_facts: true
+  become: true
+  vars:
+    backend_address: "{{ hostvars[backend_inventory_name].ansible_host }}"
+  tasks:
+    - name: Require an explicit administrator source CIDR
+      ansible.builtin.assert:
+        that:
+          - admin_source_cidr != 'REPLACE_WITH_YOUR_ADMIN_PUBLIC_IP'
+          - admin_source_cidr | length > 0
+        fail_msg: "Set admin_source_cidr in group_vars/all.yml to your admin public IP/CIDR."
+
+    - name: Install required host packages
+      ansible.builtin.apt:
+        name:
+          - git
+          - openssh-client
+          - python3-docker
+          - ufw
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Verify Docker is installed and available
+      ansible.builtin.command: docker version --format '{{ "{{" }}.Server.Version{{ "}}" }}'
+      register: docker_version
+      changed_when: false
+
+    - name: Read Docker bridge network configuration
+      ansible.builtin.command: docker network inspect bridge
+      register: docker_bridge_raw
+      changed_when: false
+
+    - name: Store Docker bridge addressing
+      ansible.builtin.set_fact:
+        docker_bridge: "{{ (docker_bridge_raw.stdout | from_json | first) }}"
+        docker_bridge_subnet: "{{ ((docker_bridge_raw.stdout | from_json | first).IPAM.Config | first).Subnet }}"
+        docker_bridge_gateway: "{{ ((docker_bridge_raw.stdout | from_json | first).IPAM.Config | first).Gateway }}"
+
+    - name: Allow public honeypot SSH port through UFW
+      community.general.ufw:
+        rule: allow
+        direction: in
+        to_port: "{{ sensor_host_port }}"
+        proto: tcp
+        comment: "HoneyGrid SSH honeypot"
+      when: manage_ufw_rules | bool
+
+    - name: Allow administration SSH only from the configured admin source
+      community.general.ufw:
+        rule: allow
+        direction: in
+        from_ip: "{{ admin_source_cidr }}"
+        to_port: "{{ ansible_port | default(22) }}"
+        proto: tcp
+        comment: "HoneyGrid host administration"
+      when: manage_ufw_rules | bool
+
+    - name: Allow Docker bridge containers to reach the local RabbitMQ tunnel
+      community.general.ufw:
+        rule: allow
+        direction: in
+        interface: docker0
+        from_ip: "{{ docker_bridge_subnet }}"
+        to_ip: "{{ docker_bridge_gateway }}"
+        to_port: "{{ sensor_tunnel_local_port }}"
+        proto: tcp
+        comment: "HoneyGrid container to SSH tunnel"
+      when: manage_ufw_rules | bool
+
+    - name: Create HoneyGrid system configuration directory
+      ansible.builtin.file:
+        path: /etc/honeygrid
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Generate a unique SSH key for this sensor's backend tunnel
+      community.crypto.openssh_keypair:
+        path: /etc/honeygrid/tunnel_ed25519
+        type: ed25519
+        owner: root
+        group: root
+        mode: "0600"
+        comment: "honeygrid-{{ sensor_id }}-tunnel"
+      register: tunnel_key
+
+    - name: Read this sensor's tunnel public key
+      ansible.builtin.slurp:
+        src: /etc/honeygrid/tunnel_ed25519.pub
+      register: tunnel_public_key
+
+    - name: Authorize this sensor's key on the backend tunnel account
+      ansible.posix.authorized_key:
+        user: "{{ sensor_tunnel_user }}"
+        state: present
+        key: "{{ tunnel_public_key.content | b64decode }}"
+        comment: "honeygrid-{{ sensor_id }}"
+      delegate_to: "{{ backend_inventory_name }}"
+
+    - name: Install SSH client configuration for the backend tunnel
+      ansible.builtin.template:
+        src: templates/ssh_config.j2
+        dest: /etc/honeygrid/ssh_config
+        owner: root
+        group: root
+        mode: "0600"
+      notify: Restart HoneyGrid RabbitMQ tunnel
+
+    - name: Install systemd unit for persistent RabbitMQ SSH tunnel
+      ansible.builtin.template:
+        src: templates/honeygrid-tunnel.service.j2
+        dest: /etc/systemd/system/honeygrid-tunnel.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify:
+        - Reload systemd
+        - Restart HoneyGrid RabbitMQ tunnel
+
+    - name: Ensure the tunnel service is enabled and running
+      ansible.builtin.systemd:
+        name: honeygrid-tunnel
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Check out HoneyGrid source
+      ansible.builtin.git:
+        repo: "{{ honeygrid_repo }}"
+        dest: "{{ honeygrid_checkout_path }}"
+        version: main
+        update: true
+        force: false
+      register: honeygrid_checkout
+
+    - name: Inspect the expected local sensor image
+      community.docker.docker_image_info:
+        name: "{{ sensor_image_name }}:{{ honeygrid_checkout.after | default('latest') }}"
+      register: sensor_existing_image
+
+    - name: Build sensor container image when source changes or image is absent
+      community.docker.docker_image:
+        name: "{{ sensor_image_name }}"
+        tag: "{{ honeygrid_checkout.after | default('latest') }}"
+        source: build
+        build:
+          path: "{{ honeygrid_checkout_path }}/sensor"
+          pull: true
+        force_source: true
+        state: present
+      register: sensor_image
+      when:
+        - (honeygrid_checkout.changed | default(false)) or (sensor_existing_image.images | length == 0)
+
+    - name: Ensure persistent event volume exists
+      community.docker.docker_volume:
+        name: "{{ sensor_data_volume }}"
+        state: present
+
+    - name: Run HoneyGrid sensor container
+      community.docker.docker_container:
+        name: "{{ sensor_container_name }}"
+        image: "{{ sensor_image_name }}:{{ honeygrid_checkout.after | default('latest') }}"
+        state: started
+        restart_policy: unless-stopped
+        recreate: false
+        published_ports:
+          - "{{ sensor_host_port }}:{{ sensor_container_port }}"
+        volumes:
+          - "{{ sensor_data_volume }}:/data"
+        etc_hosts:
+          host.docker.internal: host-gateway
+        env:
+          SENSOR_ID: "{{ sensor_id }}"
+          SENSOR_LISTEN: ":2222"
+          SENSOR_HOST_KEY: /data/host_key
+          SENSOR_LOG: /data/events.jsonl
+          AMQP_URL: >-
+            amqp://{{ rabbitmq_sensor_users[sensor_id].username }}:{{ rabbitmq_sensor_users[sensor_id].password | urlencode }}@host.docker.internal:{{ sensor_tunnel_local_port }}/%2F
+          AMQP_EXCHANGE: "{{ sensor_amqp_exchange }}"
+          AMQP_ROUTING_KEY: "sensor.{{ sensor_id }}"
+          AMQP_CONFIRM_TIMEOUT: "{{ sensor_amqp_confirm_timeout }}"
+      no_log: true
+
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Restart HoneyGrid RabbitMQ tunnel
+      ansible.builtin.systemd:
+        name: honeygrid-tunnel
+        state: restarted
+        daemon_reload: true
