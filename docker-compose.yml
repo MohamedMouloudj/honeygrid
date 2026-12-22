@@ -1,0 +1,74 @@
+# Backend stack: Postgres, RabbitMQ, the Django web app and the queue consumer.
+# Everything is bound to 127.0.0.1. Put a TLS reverse proxy in front before exposing it.
+#   cp .env.example .env   (edit the secrets)
+#   docker compose up --build
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "127.0.0.1:5672:5672"     # AMQP (sensors will connect here, over TLS, later)
+      - "127.0.0.1:15672:15672"   # management UI
+    volumes:
+      - rmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  web:
+    build: ./backend
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+    # Single web instance, so it is safe for it to run the migrations on start.
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             gunicorn honeygrid.wsgi:application --bind 0.0.0.0:8000 --workers 3 --access-logfile -"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  consumer:
+    build: ./backend
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/%2F
+    command: python manage.py consume_events
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy   # web has run the migrations by then
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  rmqdata:
