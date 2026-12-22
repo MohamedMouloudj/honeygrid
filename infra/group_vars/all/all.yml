@@ -13,6 +13,7 @@ sensor_tunnel_user: sensor-tunnel
 # Repository and sensor deployment.
 honeygrid_repo: "https://github.com/MohamedMouloudj/honeygrid.git"
 honeygrid_checkout_path: /opt/honeygrid
+backend_checkout_path: /root/honeygrid
 sensor_container_name: sensor
 sensor_image_name: honeygrid-sensor
 sensor_host_port: 22

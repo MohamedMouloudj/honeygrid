@@ -4,6 +4,45 @@
   gather_facts: true
   become: true
   tasks:
+    - name: Require an explicit administrator source CIDR for backend
+      ansible.builtin.assert:
+        that:
+          - admin_source_cidr != 'REPLACE_WITH_YOUR_ADMIN_PUBLIC_IP'
+          - admin_source_cidr | length > 0
+        fail_msg: "Set admin_source_cidr in group_vars/all.yml to your admin public IP/CIDR."
+
+    - name: Install Git
+      ansible.builtin.apt:
+        name: git
+        state: present
+        update_cache: true
+
+    - name: Check that backend environment file exists
+      ansible.builtin.stat:
+        path: "{{ backend_checkout_path }}/.env"
+      register: backend_env_file
+
+    - name: Require existing backend environment file
+      ansible.builtin.assert:
+        that:
+          - backend_env_file.stat.exists
+          - backend_env_file.stat.isreg
+        fail_msg: "Backend .env file is missing. Deployment aborted."
+
+    - name: Update backend repository from GitHub
+      ansible.builtin.git:
+        repo: "{{ honeygrid_repo }}"
+        dest: "{{ backend_checkout_path }}"
+        version: main
+        update: true
+      register: backend_repo
+
+    - name: Rebuild and deploy backend application services
+      ansible.builtin.command:
+        cmd: docker compose up -d --build web consumer
+        chdir: "{{ backend_checkout_path }}"
+      when: backend_repo.changed
+
     - name: Ensure UFW is installed on the backend
       ansible.builtin.apt:
         name: ufw
@@ -36,7 +75,7 @@
   vars:
     backend_address: "{{ hostvars[backend_inventory_name].ansible_host }}"
   tasks:
-    - name: Require an explicit administrator source CIDR
+    - name: Require an explicit administrator source CIDR for sensors
       ansible.builtin.assert:
         that:
           - admin_source_cidr != 'REPLACE_WITH_YOUR_ADMIN_PUBLIC_IP'
