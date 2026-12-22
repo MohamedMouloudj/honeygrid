@@ -582,13 +582,13 @@ Use the same Compose project directory as the existing deployment. Do not run `d
 
 ### My Deployments on Vultr
 
-![Vultr instances](docs\images\instances.png)
+![Vultr instances](docs/images/instances.png)
 
-![Vultr sensor1 firewall group](docs\images\fwg-sensor1.png)
+![Vultr sensor1 firewall group](docs/images/fwg-sensor1.png)
 
-![Vultr sensor2 firewall group](docs\images\fwg-sensor2.png)
+![Vultr sensor2 firewall group](docs/images/fwg-sensor2.png)
 
-![Vultr backend firewall group](docs\images\fwg-backend.png)
+![Vultr backend firewall group](docs/images/fwg-backend.png)
 
 ### Exported Data
 
@@ -661,4 +661,4 @@ Only delete VPS instances after confirming that required data and screenshots ha
 
 ## License
 
-Add the project's chosen license here. If no license file is present, the repository is not yet explicitly licensed for reuse.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
