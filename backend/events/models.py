@@ -52,12 +52,16 @@ class Event(models.Model):
         PASSWORD = "password"
         PUBLICKEY = "publickey"
 
-    time = models.DateTimeField(help_text="When the sensor saw the attempt (UTC).")
+    time = models.DateTimeField(
+        db_index=True, help_text="When the sensor saw the attempt (UTC)."
+    )
     sensor_id = models.CharField(max_length=TEXT_LIMITS["sensor_id"])
-    src_ip = models.GenericIPAddressField()
+    src_ip = models.GenericIPAddressField(db_index=True)
     src_port = models.PositiveIntegerField(null=True, blank=True)
-    username = models.CharField(max_length=TEXT_LIMITS["username"], blank=True)
-    method = models.CharField(max_length=TEXT_LIMITS["method"])
+    username = models.CharField(
+        max_length=TEXT_LIMITS["username"], blank=True, db_index=True
+    )
+    method = models.CharField(max_length=TEXT_LIMITS["method"], choices=Method.choices)
     password = models.CharField(max_length=TEXT_LIMITS["password"], blank=True)
     key_type = models.CharField(max_length=TEXT_LIMITS["key_type"], blank=True)
     key_fingerprint = models.CharField(
@@ -73,6 +77,9 @@ class Event(models.Model):
 
     class Meta:
         ordering = ["-time"]
+        indexes = [
+            models.Index(fields=["sensor_id", "-time"], name="event_sensor_time_idx")
+        ]
 
     def __str__(self):
         return f"{self.src_ip} {self.username!r} @ {self.time:%Y-%m-%d %H:%M}"
