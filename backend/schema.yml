@@ -1,0 +1,491 @@
+openapi: 3.0.3
+info:
+  title: HoneyGrid API
+  version: 1.0.0
+  description: |-
+    Backend of the HoneyGrid distributed SSH honeypot. Sensors push captured login attempts, analysts read them and the aggregate statistics.
+
+    Browser users authenticate with a session (log in at /accounts/login/). Scripts use `Authorization: Token <key>`. Sensors use the `X-Sensor-Key` header.
+paths:
+  /api/events/:
+    get:
+      operationId: events_list
+      description: Read-only access to stored events. Needs a session or token.
+      summary: List events, newest first (cursor pagination)
+      parameters:
+      - name: cursor
+        required: false
+        in: query
+        description: The pagination cursor value.
+        schema:
+          type: string
+      - in: query
+        name: method
+        schema:
+          type: string
+          enum:
+          - password
+          - publickey
+        description: |-
+          * `password` - Password
+          * `publickey` - Publickey
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: sensor_id
+        schema:
+          type: string
+      - in: query
+        name: src_ip
+        schema:
+          type: string
+      - in: query
+        name: time_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: time_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: username
+        schema:
+          type: string
+      tags:
+      - events
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEventList'
+          description: ''
+  /api/events/{id}/:
+    get:
+      operationId: events_retrieve
+      description: Read-only access to stored events. Needs a session or token.
+      summary: Get one event
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this event.
+        required: true
+      tags:
+      - events
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+          description: ''
+  /api/health/:
+    get:
+      operationId: health_retrieve
+      description: Used by Docker healthchecks and load balancers. No login, no data.
+      summary: Liveness and database check
+      tags:
+      - system
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unhealthy'
+          description: ''
+  /api/ingest/:
+    post:
+      operationId: ingest_create
+      description: 'Accepts one event object, or a JSON array of up to 1000 of them.
+        The call is idempotent: sending the same event again stores it only once.'
+      summary: Submit captured login attempts
+      parameters:
+      - in: header
+        name: X-Sensor-Key
+        schema:
+          type: string
+        description: Shared secret configured on the sensor.
+        required: true
+      tags:
+      - ingest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventIngestRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestResult'
+          description: ''
+  /api/stats/:
+    get:
+      operationId: stats_retrieve
+      description: Aggregate numbers for the dashboard.
+      summary: Top attackers, usernames, passwords and a per-hour timeline
+      parameters:
+      - in: query
+        name: hours
+        schema:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 72
+        description: Size of the time window, in hours (1 to 720).
+      tags:
+      - stats
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stats'
+          description: ''
+  /api/token/:
+    post:
+      operationId: token_create
+      description: |-
+        POST username and password, get an API token.
+
+        DRF's stock view has no throttling, which makes it a free password-guessing
+        endpoint. The "login" scope (10/minute per client IP) is set in settings.
+      tags:
+      - token
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthTokenRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AuthTokenRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthTokenRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthToken'
+          description: ''
+components:
+  schemas:
+    AuthToken:
+      type: object
+      properties:
+        token:
+          type: string
+          readOnly: true
+      required:
+      - token
+    AuthTokenRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+      - username
+    Event:
+      type: object
+      description: Read representation of a stored event (the dedupe hash stays internal).
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        time:
+          type: string
+          format: date-time
+          readOnly: true
+          description: When the sensor saw the attempt (UTC).
+        sensor_id:
+          type: string
+          readOnly: true
+        src_ip:
+          type: string
+          readOnly: true
+        src_port:
+          type: integer
+          readOnly: true
+          nullable: true
+        username:
+          type: string
+          readOnly: true
+        method:
+          allOf:
+          - $ref: '#/components/schemas/MethodEnum'
+          readOnly: true
+        password:
+          type: string
+          readOnly: true
+        key_type:
+          type: string
+          readOnly: true
+        key_fingerprint:
+          type: string
+          readOnly: true
+        client_version:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: When the backend stored it.
+      required:
+      - client_version
+      - created_at
+      - id
+      - key_fingerprint
+      - key_type
+      - method
+      - password
+      - sensor_id
+      - src_ip
+      - src_port
+      - time
+      - username
+    EventIngestRequest:
+      type: object
+      description: One captured attempt, as the sensor sends it. Same names as the
+        Go struct.
+      properties:
+        time:
+          type: string
+          format: date-time
+          description: RFC 3339 timestamp, for example 2026-12-01T10:00:00Z.
+        sensor_id:
+          type: string
+          minLength: 1
+        src_ip:
+          type: string
+          minLength: 1
+        src_port:
+          type: integer
+          maximum: 65535
+          minimum: 0
+          nullable: true
+        username:
+          type: string
+        method:
+          $ref: '#/components/schemas/MethodEnum'
+        password:
+          type: string
+        key_type:
+          type: string
+        key_fingerprint:
+          type: string
+        client_version:
+          type: string
+      required:
+      - method
+      - sensor_id
+      - src_ip
+      - time
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+      - status
+    HourCount:
+      type: object
+      properties:
+        hour:
+          type: string
+          format: date-time
+        n:
+          type: integer
+      required:
+      - hour
+      - n
+    IPCount:
+      type: object
+      properties:
+        src_ip:
+          type: string
+        n:
+          type: integer
+      required:
+      - n
+      - src_ip
+    IngestResult:
+      type: object
+      properties:
+        received:
+          type: integer
+          description: Events accepted. Duplicates count as received but are stored
+            once.
+      required:
+      - received
+    MethodCount:
+      type: object
+      properties:
+        method:
+          type: string
+        n:
+          type: integer
+      required:
+      - method
+      - n
+    MethodEnum:
+      enum:
+      - password
+      - publickey
+      type: string
+      description: |-
+        * `password` - Password
+        * `publickey` - Publickey
+    PaginatedEventList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+    PasswordCount:
+      type: object
+      properties:
+        password:
+          type: string
+        n:
+          type: integer
+      required:
+      - n
+      - password
+    SensorCount:
+      type: object
+      properties:
+        sensor_id:
+          type: string
+        n:
+          type: integer
+      required:
+      - n
+      - sensor_id
+    Stats:
+      type: object
+      properties:
+        window_hours:
+          type: integer
+        total:
+          type: integer
+        unique_ips:
+          type: integer
+        top_ips:
+          type: array
+          items:
+            $ref: '#/components/schemas/IPCount'
+        top_usernames:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsernameCount'
+        top_passwords:
+          type: array
+          items:
+            $ref: '#/components/schemas/PasswordCount'
+        sensors:
+          type: array
+          items:
+            $ref: '#/components/schemas/SensorCount'
+        methods:
+          type: array
+          items:
+            $ref: '#/components/schemas/MethodCount'
+        per_hour:
+          type: array
+          items:
+            $ref: '#/components/schemas/HourCount'
+      required:
+      - methods
+      - per_hour
+      - sensors
+      - top_ips
+      - top_passwords
+      - top_usernames
+      - total
+      - unique_ips
+      - window_hours
+    Unhealthy:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+      - status
+    UsernameCount:
+      type: object
+      properties:
+        username:
+          type: string
+        n:
+          type: integer
+      required:
+      - n
+      - username
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Token-based authentication with required prefix "Token"
