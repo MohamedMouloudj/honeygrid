@@ -1,4 +1,8 @@
-
 .venv/
 venv/
 env/
+.env
+*.tfstate
+.tfvars
+host_key*
+*.pem
