@@ -1,5 +1,11 @@
-{"time":"2026-12-01T10:00:00.123456789Z","sensor_id":"sensor-1","src_ip":"203.0.113.5","src_port":51000,"username":"root","method":"password","password":"123456","client_version":"SSH-2.0-libssh"}
-{"time":"2026-12-01T10:00:02Z","sensor_id":"sensor-1","src_ip":"203.0.113.5","src_port":51002,"username":"admin","method":"password","password":"admin","client_version":"SSH-2.0-libssh"}
-{"time":"2026-12-01T11:30:00+00:00","sensor_id":"sensor-2","src_ip":"2001:db8::1","src_port":40000,"username":"ubuntu","method":"publickey","key_type":"ssh-ed25519","key_fingerprint":"SHA256:abc","client_version":"SSH-2.0-OpenSSH_9.6"}
-this line is not json
-{"time":"2026-12-01T10:00:00.123456789Z","sensor_id":"sensor-1","src_ip":"203.0.113.5","src_port":51000,"username":"root","method":"password","password":"123456","client_version":"SSH-2.0-libssh"}
+{"time":"2026-12-22T02:33:09.899756955Z","sensor_id":"sensor-1","src_ip":"45.194.92.8","src_port":51812,"username":"root","method":"password","password":"Aa1234567890@","client_version":"SSH-2.0-OpenSSH_8.8p1"}
+{"time":"2026-12-22T02:33:10.137369215Z","sensor_id":"sensor-1","src_ip":"45.194.92.8","src_port":51812,"username":"root","method":"password","password":"Cc@3","client_version":"SSH-2.0-OpenSSH_8.8p1"}
+{"time":"2026-12-22T02:34:08.040812706Z","sensor_id":"sensor-1","src_ip":"2.57.121.112","src_port":22622,"username":"gemma","method":"password","password":"gemma12345","client_version":"SSH-2.0-PuTTY_Release_0.85"}
+{"time":"2026-12-22T02:34:09.091530959Z","sensor_id":"sensor-1","src_ip":"2.57.121.112","src_port":22636,"username":"jodie","method":"password","password":"jodie","client_version":"SSH-2.0-PuTTY_Release_0.85"}
+{"time":"2026-12-22T02:34:09.264232492Z","sensor_id":"sensor-1","src_ip":"2.57.121.112","src_port":22636,"username":"jodie","method":"password","password":"jodie1","client_version":"SSH-2.0-PuTTY_Release_0.85"}
+{"time":"2026-12-16T15:58:00.405435044Z","sensor_id":"sensor-2","src_ip":"92.118.39.50","src_port":34964,"username":"root","method":"password","password":"1","client_version":"SSH-2.0-Go"}
+{"time":"2026-12-16T16:00:30.753407678Z","sensor_id":"sensor-2","src_ip":"92.118.39.50","src_port":38020,"username":"root","method":"password","password":"12","client_version":"SSH-2.0-Go"}
+{"time":"2026-12-16T16:03:02.183876137Z","sensor_id":"sensor-2","src_ip":"92.118.39.50","src_port":41064,"username":"root","method":"password","password":"123","client_version":"SSH-2.0-Go"}
+{"time":"2026-12-16T16:05:35.536129842Z","sensor_id":"sensor-2","src_ip":"92.118.39.50","src_port":44088,"username":"root","method":"password","password":"1234","client_version":"SSH-2.0-Go"}
+{"time":"2026-12-16T16:08:07.179450369Z","sensor_id":"sensor-2","src_ip":"92.118.39.50","src_port":47114,"username":"root","method":"password","password":"12345","client_version":"SSH-2.0-Go"}
+{"time":"2026-12-16T16:10:31.868286859Z","sensor_id":"sensor-2","src_ip":"92.118.39.50","src_port":50108,"username":"root","method":"password","password":"123456","client_version":"SSH-2.0-Go"}

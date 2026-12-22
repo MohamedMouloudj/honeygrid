@@ -3,3 +3,4 @@
 .tfvars
 host_key*
 *.pem
+*.jsonl
